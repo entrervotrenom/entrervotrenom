@@ -209,6 +209,121 @@ def classer_dossier(dossier_source, dossier_destination, creer_arborescence_au_p
     return True
 
 
+def choisir_dossier(titre):
+    """
+    Ouvre une fenêtre de sélection de dossier et retourne le chemin choisi.
+    Utilise tkinter pour une interface graphique simple.
+    """
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+        
+        root = tk.Tk()
+        root.withdraw()  # Cache la fenêtre principale
+        
+        # Configurer le titre de la fenêtre de dialogue
+        root.title(titre)
+        
+        # Ouvrir la boîte de dialogue pour choisir un dossier
+        dossier = filedialog.askdirectory(title=titre)
+        
+        root.destroy()
+        return dossier
+        
+    except ImportError:
+        # Si tkinter n'est pas disponible, demander manuellement
+        print(f"\n{titre}")
+        print("Veuillez entrer le chemin du dossier :")
+        return input("Chemin : ").strip()
+
+
+def interface_graphique():
+    """
+    Lance l'interface graphique pour choisir les dossiers source et destination.
+    """
+    print("🚀 Classement de fichiers médias")
+    print("=" * 50)
+    
+    # Choisir le dossier source
+    dossier_source = choisir_dossier("Sélectionnez le dossier SOURCE (contenant vos photos/vidéos)")
+    
+    if not dossier_source:
+        print("❌ Aucun dossier source sélectionné. Opération annulée.")
+        return False
+    
+    print(f"\n✅ Dossier source : {dossier_source}")
+    
+    # Choisir le dossier destination
+    dossier_destination = choisir_dossier("Sélectionnez le dossier DESTINATION (où classer les fichiers)")
+    
+    if not dossier_destination:
+        print("❌ Aucun dossier destination sélectionné. Opération annulée.")
+        return False
+    
+    print(f"✅ Dossier destination : {dossier_destination}")
+    print()
+    
+    # Demander confirmation
+    print("Résumé :")
+    print(f"  Source : {dossier_source}")
+    print(f"  Destination : {dossier_destination}")
+    print()
+    
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+        
+        root = tk.Tk()
+        root.withdraw()
+        
+        response = messagebox.askyesno(
+            "Confirmation",
+            f"Voulez-vous classer les fichiers de:\n{dossier_source}\n\nvers:\n{dossier_destination}?"
+        )
+        root.destroy()
+        
+        if not response:
+            print("❌ Opération annulée par l'utilisateur.")
+            return False
+            
+    except ImportError:
+        # Si tkinter n'est pas disponible, demander confirmation en console
+        confirmation = input("Voulez-vous continuer ? (o/n) : ").strip().lower()
+        if confirmation not in ['o', 'oui', 'y', 'yes']:
+            print("❌ Opération annulée.")
+            return False
+    
+    # Exécuter le classement
+    try:
+        success = classer_dossier(dossier_source, dossier_destination)
+        
+        if success:
+            try:
+                import tkinter as tk
+                from tkinter import messagebox
+                root = tk.Tk()
+                root.withdraw()
+                messagebox.showinfo("Succès", "Classement terminé avec succès !")
+                root.destroy()
+            except ImportError:
+                print("\n✅ Classement terminé avec succès !")
+        
+        return success
+        
+    except Exception as e:
+        print(f"❌ Erreur : {e}")
+        try:
+            import tkinter as tk
+            from tkinter import messagebox
+            root = tk.Tk()
+            root.withdraw()
+            messagebox.showerror("Erreur", f"Une erreur est survenue : {e}")
+            root.destroy()
+        except ImportError:
+            pass
+        return False
+
+
 def main():
     """Fonction principale du programme."""
     parser = argparse.ArgumentParser(
@@ -218,23 +333,32 @@ def main():
 Exemples:
   python classer_medias.py /chemin/vers/source /chemin/vers/destination
   python classer_medias.py ./photos ./photos_classées
+  python classer_medias.py --gui  (pour l'interface graphique)
         """
     )
     
     parser.add_argument(
         'source',
-        help='Dossier source contenant les fichiers à classer'
+        nargs='?',
+        help='Dossier source contenant les fichiers à classer (optionnel si --gui)'
     )
     
     parser.add_argument(
         'destination',
-        help='Dossier de destination pour l\'arborescence calendaire'
+        nargs='?',
+        help='Dossier de destination pour l\'arborescence calendaire (optionnel si --gui)'
+    )
+    
+    parser.add_argument(
+        '--gui',
+        action='store_true',
+        help='Lancer l\'interface graphique pour sélectionner les dossiers'
     )
     
     parser.add_argument(
         '--pas-creer-arborescence',
         action='store_true',
-        help='Ne pas créer l\'arborescence au préalable (utile si elle existe déjà)'
+        help='Ne pas créer l\'arborescence au préalable'
     )
     
     parser.add_argument(
@@ -245,6 +369,11 @@ Exemples:
     
     args = parser.parse_args()
     
+    # Si aucun argument n'est fourni ou si --gui est spécifié, lancer l'interface graphique
+    if args.gui or (args.source is None and args.destination is None):
+        return 0 if interface_graphique() else 1
+    
+    # Mode ligne de commande classique
     print("🚀 Classement de fichiers médias")
     print(f"Source: {args.source}")
     print(f"Destination: {args.destination}")
